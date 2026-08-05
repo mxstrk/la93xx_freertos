@@ -428,7 +428,14 @@ int iInitHandler ( void )
     #endif //TURN_ON_STANDALONE_MODE
 
     vInitMsgUnit();
-#ifdef LA9310_SYNC_TIME_MODE
+    /* LA9310_SYNC_TIME_MODE is not settable from CMakeLists.txt or
+     * build_release.sh, so this gate makes the whole sw command engine dead
+     * code in every stock build -- and with it VspaDebugCommand, which the
+     * linker then garbage-collects (.text.VspaDebugCommand lands in
+     * "Discarded input sections"). LA9310_VSPA_DBG_PROXY re-enables the
+     * engine so Eric's self-hosted VSPA debug proxy is actually reachable.
+     */
+#if defined(LA9310_SYNC_TIME_MODE) || defined(LA9310_VSPA_DBG_PROXY)
     if( lSwCmdEngineInit() != 0 )
     {
             log_err( "sw cmd engine init failed\r\n" );
@@ -479,8 +486,20 @@ int iInitHandler ( void )
     vPhyTimerComparatorForce(PHY_TIMER_COMP_R01, ePhyTimerComparatorOut1);
 #endif
     /*VSPA AVI Init*/
-#ifdef LA9310_DFE_APP
-    /* Tell AVI driver that MBOX0 should not be monitored */
+#if defined(LA9310_DFE_APP) || defined(LA9310_IQPLAYER_MBOX0_RESERVED)
+    /* Tell AVI driver that MBOX0 should not be monitored.
+     *
+     * IQ Player owns VSPA mailbox 0: the host drives it directly over PCIe
+     * (host-utils/vspa_mbox) and the VSPA firmware replies there. If the M4
+     * monitors MBOX0, its AVI ISR consumes those replies -- it reads
+     * host_in_0_msb/lsb and then clears VSPA_MBOX0_STATUS
+     * (drivers/avi/la9310_avi.c:232-243) -- so the host never sees an answer
+     * and vspa_mbox reports "MBox:0 is not responding".
+     *
+     * The default mask is VSPA_MBOX_MASK (0xF000), i.e. all four mailbox
+     * bits, so leaving this unset silently breaks IQ Player. That is exactly
+     * what happens with firmware that never calls this.
+     */
     vVSPAMboxMonitorMaskSet(CM4_MBOX1_STATUS | VSPA_MBOX1_STATUS /* | CM4_MBOX0_STATUS | VSPA_MBOX0_STATUS */);
 #endif
     avihndl = iLa9310AviInit();

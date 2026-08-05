@@ -108,6 +108,21 @@ else()
 endif()
 
 # C MACRO
+# Reserve VSPA mailbox 0 for the PCIe host (IQ Player). Without this the M4's
+# AVI ISR consumes the replies the VSPA posts for the host. See main.c.
+if(LA9310_IQPLAYER_MBOX0_RESERVED)
+    SET(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE}  -DLA9310_IQPLAYER_MBOX0_RESERVED")
+endif()
+
+# C MACRO
+# Enable the sw command engine so Eric's LA9310_SW_CMD_VSPA_DBG proxy survives
+# linking. Stock builds gate it behind LA9310_SYNC_TIME_MODE, which no build
+# option ever defines. See main.c.
+if(LA9310_VSPA_DBG_PROXY)
+    SET(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE}  -DLA9310_VSPA_DBG_PROXY")
+endif()
+
+# C MACRO
 if(LA9310_1SEC_PPS)
     SET(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE}  -D__NDEBUG -DLA9310_1SEC_PPS")
 else()
